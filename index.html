@@ -1,0 +1,982 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>🏐 피구 ONLINE</title>
+<link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@700;900&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<script src="https://unpkg.com/peerjs@1.5.2/dist/peerjs.min.js"></script>
+<style>
+:root{--red:#ff4757;--blue:#2ed6fa;--gold:#ffd32a;--bg:#080c18;--panel:#0d1526;--border:#1a2e4a;--text:#c8d8f0;}
+*{margin:0;padding:0;box-sizing:border-box;}
+body{background:var(--bg);color:var(--text);font-family:'Rajdhani',sans-serif;height:100vh;overflow:hidden;display:flex;align-items:center;justify-content:center;}
+.screen{display:none;flex-direction:column;align-items:center;gap:14px;width:100%;max-width:500px;padding:40px 24px;text-align:center;animation:fadeIn .3s ease;}
+.screen.active{display:flex;}
+#gameScreen{position:fixed;inset:0;flex-direction:column;align-items:center;justify-content:center;max-width:100%;padding:0;background:var(--bg);}
+@keyframes fadeIn{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+#winOverlay{position:fixed;inset:0;z-index:80;background:rgba(8,12,24,.9);display:none;flex-direction:column;align-items:center;justify-content:center;gap:20px;backdrop-filter:blur(8px);}
+#cdOverlay{position:fixed;inset:0;z-index:70;background:rgba(8,12,24,.7);display:none;align-items:center;justify-content:center;font-family:'Orbitron',sans-serif;font-size:6em;color:#fff;text-shadow:0 0 50px var(--gold);}
+#toast{position:fixed;top:60px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.9);border:1px solid var(--border);color:var(--text);padding:8px 22px;border-radius:20px;font-size:.88em;z-index:90;display:none;pointer-events:none;white-space:nowrap;font-weight:600;}
+#hud{position:fixed;top:10px;left:50%;transform:translateX(-50%);display:none;align-items:center;gap:12px;background:rgba(13,21,38,.92);border:1px solid var(--border);padding:7px 22px;border-radius:30px;z-index:10;white-space:nowrap;backdrop-filter:blur(8px);}
+#hud.on{display:flex;}
+.sr{color:var(--red);font-weight:700;font-size:1.1em;font-family:'Orbitron',sans-serif;}
+.sb{color:var(--blue);font-weight:700;font-size:1.1em;font-family:'Orbitron',sans-serif;}
+.ss{color:#2a4060;font-size:.8em;}
+h1{font-family:'Orbitron',sans-serif;font-size:2.8em;font-weight:900;background:linear-gradient(135deg,var(--red) 30%,var(--blue));-webkit-background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 0 25px rgba(255,71,87,.4));letter-spacing:2px;}
+h2{font-family:'Orbitron',sans-serif;font-size:1.3em;color:var(--blue);letter-spacing:2px;}
+input{width:100%;max-width:300px;padding:13px 18px;border:2px solid var(--border);border-radius:10px;background:rgba(13,21,38,.8);color:#fff;font-family:'Rajdhani',sans-serif;font-size:1.05em;text-align:center;transition:border-color .2s,box-shadow .2s;font-weight:600;}
+input:focus{outline:none;border-color:var(--blue);box-shadow:0 0 16px rgba(46,214,250,.18);}
+.btn{width:100%;max-width:300px;padding:14px 20px;border:none;border-radius:12px;font-family:'Rajdhani',sans-serif;font-size:1.05em;font-weight:700;cursor:pointer;letter-spacing:.8px;transition:transform .12s,filter .12s;position:relative;overflow:hidden;}
+.btn::after{content:'';position:absolute;inset:0;background:linear-gradient(180deg,rgba(255,255,255,.12) 0%,transparent 60%);pointer-events:none;}
+.btn:hover{transform:translateY(-2px);filter:brightness(1.1);}
+.btn:active{transform:translateY(0);filter:brightness(.95);}
+.btn:disabled{opacity:.45;cursor:not-allowed;transform:none;}
+.btn-red{background:linear-gradient(135deg,#e73c4e,#b02535);color:#fff;box-shadow:0 4px 18px rgba(231,60,78,.3);}
+.btn-blue{background:linear-gradient(135deg,#1ab8d8,#0e8ea8);color:#fff;box-shadow:0 4px 18px rgba(26,184,216,.3);}
+.btn-dark{background:var(--panel);color:var(--blue);border:1px solid var(--border);}
+.codebox{font-family:'Orbitron',sans-serif;font-size:2.6em;font-weight:900;letter-spacing:12px;color:var(--gold);background:rgba(13,21,38,.9);border:2px solid var(--border);padding:14px 28px;border-radius:12px;cursor:pointer;text-shadow:0 0 20px rgba(255,211,42,.4);transition:border-color .2s,text-shadow .2s;user-select:all;}
+.codebox:hover{border-color:var(--gold);text-shadow:0 0 35px rgba(255,211,42,.7);}
+.plist{width:100%;max-width:380px;background:rgba(13,21,38,.8);border:1px solid var(--border);border-radius:12px;padding:10px;min-height:60px;}
+.pitem{display:flex;align-items:center;gap:10px;padding:8px 12px;border-radius:8px;margin:3px 0;background:rgba(8,12,24,.7);}
+.dot{width:10px;height:10px;border-radius:50%;flex-shrink:0;}
+.dot-r{background:var(--red);box-shadow:0 0 8px var(--red);}
+.dot-b{background:var(--blue);box-shadow:0 0 8px var(--blue);}
+.hint{font-size:.82em;color:#3a5878;font-weight:600;}
+.errmsg{font-size:.88em;color:var(--red);min-height:1.2em;font-weight:600;}
+canvas{display:block;touch-action:none;border-radius:4px;}
+#myBadge{position:fixed;bottom:12px;left:50%;transform:translateX(-50%);background:rgba(13,21,38,.9);border:1px solid var(--border);padding:6px 18px;border-radius:20px;font-size:.82em;z-index:10;pointer-events:none;display:none;font-weight:700;font-family:'Orbitron',sans-serif;letter-spacing:1px;}
+#specBanner{position:fixed;top:54px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,.75);border:1px solid #333;color:#aaa;padding:5px 18px;border-radius:16px;font-size:.82em;z-index:15;display:none;pointer-events:none;font-family:'Orbitron',sans-serif;letter-spacing:1px;font-weight:700;}
+#mobCtrl{position:fixed;bottom:0;left:0;right:0;height:175px;pointer-events:none;z-index:20;display:none;}
+#joyZone{position:absolute;bottom:22px;left:22px;width:130px;height:130px;border-radius:50%;background:rgba(255,255,255,.06);border:2px solid rgba(255,255,255,.15);pointer-events:all;touch-action:none;}
+#joyKnob{width:54px;height:54px;border-radius:50%;background:rgba(255,255,255,.35);border:2px solid rgba(255,255,255,.55);position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;}
+#throwBtnM{position:absolute;bottom:28px;right:26px;width:88px;height:88px;border-radius:50%;background:rgba(231,60,78,.85);border:3px solid var(--red);color:#fff;font-size:2em;display:flex;align-items:center;justify-content:center;pointer-events:all;touch-action:none;cursor:pointer;user-select:none;box-shadow:0 0 24px rgba(231,60,78,.5);transition:transform .1s,background .1s;}
+#throwBtnM:active{transform:scale(.88);background:rgba(231,60,78,1);}
+
+/* ── CHAT PANEL ── */
+#chatPanel{position:fixed;right:0;top:0;bottom:0;width:260px;background:rgba(8,12,24,.97);border-left:1px solid var(--border);display:flex;flex-direction:column;z-index:30;transform:translateX(100%);transition:transform .25s cubic-bezier(.4,0,.2,1);backdrop-filter:blur(12px);}
+#chatPanel.open{transform:translateX(0);}
+#chatHeader{padding:12px 14px 10px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;flex-shrink:0;}
+#chatHeader span{font-family:'Orbitron',sans-serif;font-size:.78em;color:var(--blue);letter-spacing:1px;font-weight:700;}
+#chatClose{background:none;border:none;color:#456;font-size:1.3em;cursor:pointer;line-height:1;padding:2px 6px;border-radius:6px;transition:color .15s,background .15s;}
+#chatClose:hover{color:#fff;background:rgba(255,255,255,.08);}
+#chatMsgs{flex:1;overflow-y:auto;padding:10px 10px 6px;display:flex;flex-direction:column;gap:6px;scrollbar-width:thin;scrollbar-color:#1a2e4a transparent;}
+#chatMsgs::-webkit-scrollbar{width:4px;}
+#chatMsgs::-webkit-scrollbar-thumb{background:#1a2e4a;border-radius:2px;}
+.cmsg{display:flex;flex-direction:column;gap:1px;animation:msgIn .18s ease;}
+@keyframes msgIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:translateY(0)}}
+.cmsg-hdr{font-size:.72em;font-weight:700;}
+.cmsg-body{background:rgba(255,255,255,.06);border-radius:0 8px 8px 8px;padding:6px 10px;font-size:.88em;line-height:1.4;word-break:break-all;color:#ddeeff;border:1px solid rgba(255,255,255,.06);}
+.cmsg.mine{align-items:flex-end;}
+.cmsg.mine .cmsg-body{border-radius:8px 0 8px 8px;background:rgba(46,214,250,.1);border-color:rgba(46,214,250,.15);}
+.cmsg-sys .cmsg-body{background:transparent;border:none;color:#3a5878;font-size:.78em;text-align:center;font-style:italic;padding:2px 0;}
+#chatInputWrap{padding:10px;border-top:1px solid var(--border);flex-shrink:0;display:flex;gap:6px;}
+#chatIn{flex:1;padding:9px 12px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:8px;color:#fff;font-family:'Rajdhani',sans-serif;font-size:.95em;font-weight:600;max-width:100%;text-align:left;}
+#chatIn:focus{outline:none;border-color:var(--blue);}
+#chatSend{padding:9px 13px;background:var(--blue);color:#000;border:none;border-radius:8px;cursor:pointer;font-weight:900;font-size:1em;}
+#chatToggle{position:fixed;right:14px;top:50%;transform:translateY(-50%);background:rgba(13,21,38,.92);border:1px solid var(--border);color:var(--blue);width:42px;height:42px;border-radius:50%;display:none;align-items:center;justify-content:center;cursor:pointer;z-index:31;font-size:1.2em;backdrop-filter:blur(8px);}
+#chatToggle.on{display:flex;}
+#chatToggle.active{background:rgba(46,214,250,.18);border-color:var(--blue);}
+#chatBadge{position:absolute;top:-4px;right:-4px;background:var(--red);color:#fff;border-radius:50%;width:17px;height:17px;font-size:.65em;font-weight:900;display:none;align-items:center;justify-content:center;font-family:'Orbitron',sans-serif;border:1px solid var(--bg);}
+#chatBadge.on{display:flex;}
+.gbubble{position:fixed;pointer-events:none;z-index:12;background:rgba(13,21,38,.93);border:1px solid var(--border);padding:4px 9px;border-radius:10px 10px 10px 2px;font-size:.78em;color:#ddeeff;white-space:nowrap;font-weight:600;max-width:150px;overflow:hidden;text-overflow:ellipsis;animation:bubbleIn .15s ease;}
+@keyframes bubbleIn{from{opacity:0;transform:scale(.7)}to{opacity:1;transform:scale(1)}}
+
+/* ── LOBBY CHAT ── */
+#lobbyChat{width:100%;max-width:380px;background:rgba(13,21,38,.8);border:1px solid var(--border);border-radius:12px;overflow:hidden;display:flex;flex-direction:column;}
+#lobbyChatMsgs{height:100px;overflow-y:auto;padding:8px 10px;display:flex;flex-direction:column;gap:4px;scrollbar-width:thin;scrollbar-color:#1a2e4a transparent;}
+#lobbyChatMsgs::-webkit-scrollbar{width:3px;}
+#lobbyChatMsgs::-webkit-scrollbar-thumb{background:#1a2e4a;}
+#lobbyChatInput{display:flex;gap:6px;padding:7px 8px;border-top:1px solid var(--border);}
+#lobbyChatIn{flex:1;padding:7px 10px;background:rgba(255,255,255,.06);border:1px solid var(--border);border-radius:7px;color:#fff;font-family:'Rajdhani',sans-serif;font-size:.9em;font-weight:600;text-align:left;}
+#lobbyChatIn:focus{outline:none;border-color:var(--blue);}
+#lobbyChatSend{padding:7px 12px;background:var(--blue);color:#000;border:none;border-radius:7px;cursor:pointer;font-weight:900;font-size:.9em;}
+
+/* ── WIN / CONFETTI ── */
+#winTitle{font-family:'Orbitron',sans-serif;font-size:2em;font-weight:900;text-align:center;line-height:1.4;text-shadow:0 0 30px currentColor;}
+.confetti{position:fixed;pointer-events:none;z-index:75;font-size:1.8em;animation:fall linear forwards;}
+@keyframes fall{from{transform:translateY(-60px) rotate(0deg);opacity:1}to{transform:translateY(110vh) rotate(720deg);opacity:0}}
+</style>
+</head>
+<body>
+
+<!-- CHAT PANEL -->
+<div id="chatPanel">
+  <div id="chatHeader">
+    <span>💬 채팅</span>
+    <button id="chatClose" onclick="toggleChat()">✕</button>
+  </div>
+  <div id="chatMsgs"></div>
+  <div id="chatInputWrap">
+    <input id="chatIn" placeholder="메시지..." maxlength="60" autocomplete="off">
+    <button id="chatSend" onclick="sendChat()">↑</button>
+  </div>
+</div>
+
+<div id="chatToggle" onclick="toggleChat()">
+  💬<div id="chatBadge"></div>
+</div>
+
+<!-- MENU -->
+<div id="menuScreen" class="screen active">
+  <h1>⚽ 피구</h1>
+  <p style="color:#2a5070;font-size:.88em;margin-top:-8px;font-weight:600;letter-spacing:2px">ONLINE MULTIPLAYER</p>
+  <input id="nameIn" placeholder="닉네임 입력 (최대 8자)" maxlength="8">
+  <button class="btn btn-red" onclick="createRoom()">🏠 방 만들기 (호스트)</button>
+  <button class="btn btn-blue" onclick="goJoin()">🚪 방 참가하기</button>
+  <div style="border-top:1px solid var(--border);padding-top:12px;width:100%;max-width:300px">
+    <p class="hint">🖥️ PC: WASD 이동 · 클릭 던지기 · 스페이스 캐치</p>
+    <p class="hint">📱 모바일: 조이스틱 이동 · 버튼 던지기/캐치</p>
+    <p class="hint" style="margin-top:6px;color:#4a7060">💚 초록 링 깜빡일 때 던지기 버튼 → 캐치!</p>
+  </div>
+</div>
+
+<!-- JOIN -->
+<div id="joinScreen" class="screen">
+  <h2>방 참가</h2>
+  <p class="hint">호스트에게 받은 방 코드를 입력하세요</p>
+  <input id="joinIn" placeholder="XXXX" maxlength="4"
+    style="text-transform:uppercase;letter-spacing:10px;font-size:1.8em;font-family:'Orbitron',sans-serif;">
+  <button class="btn btn-blue" onclick="joinRoom()">참가하기 →</button>
+  <button class="btn btn-dark" onclick="showS('menuScreen')">← 뒤로</button>
+  <p class="errmsg" id="joinErr"></p>
+</div>
+
+<!-- LOBBY -->
+<div id="lobbyScreen" class="screen">
+  <h2 id="lobbyTitle">대기실</h2>
+  <p class="hint">아래 코드를 친구에게 공유하세요</p>
+  <div class="codebox" id="codeBox" onclick="copyCode()" title="클릭해서 복사">----</div>
+  <p class="hint">📋 클릭하면 복사됩니다</p>
+  <div class="plist" id="plist"><p class="hint" style="padding:8px">대기 중...</p></div>
+  <button id="startBtn" class="btn btn-red" onclick="doStart()" style="display:none">🏐 게임 시작!</button>
+  <p class="hint" id="lobbyHint">호스트가 게임을 시작하길 기다리는 중...</p>
+  <div id="lobbyChat">
+    <div id="lobbyChatMsgs"></div>
+    <div id="lobbyChatInput">
+      <input id="lobbyChatIn" placeholder="채팅..." maxlength="60" autocomplete="off">
+      <button id="lobbyChatSend" onclick="sendLobbyChat()">↑</button>
+    </div>
+  </div>
+</div>
+
+<!-- GAME -->
+<div id="gameScreen" class="screen">
+  <div id="hud">
+    <span class="sr" id="hudR">🔴 0</span>
+    <span class="ss">명 생존</span>
+    <span class="sb" id="hudB">🔵 0</span>
+  </div>
+  <canvas id="gc"></canvas>
+  <div id="myBadge"></div>
+  <div id="specBanner">👁 관전 중</div>
+  <div id="mobCtrl">
+    <div id="joyZone"><div id="joyKnob"></div></div>
+    <div id="throwBtnM">🏐</div>
+  </div>
+</div>
+
+<!-- WIN -->
+<div id="winOverlay">
+  <div id="winTitle">🎉</div>
+  <button id="restartBtn" class="btn btn-red" onclick="doRestart()" style="max-width:240px;display:none">🔄 다시 시작하기</button>
+  <p id="waitingRestart" class="hint" style="display:none;font-size:.95em">호스트가 다시 시작하길 기다리는 중...</p>
+  <button class="btn btn-dark" onclick="goMenu()" style="max-width:220px">🏠 처음으로 돌아가기</button>
+</div>
+
+<div id="cdOverlay"></div>
+<div id="toast"></div>
+
+<script>
+'use strict';
+
+// ═══ CONSTANTS ═══
+var GW = 800, GH = 480;
+var PR = 22, BR = 13;
+var SPD = 4.2, BSPD = 9.5, THROW_CD = 48;
+var TICK = 1000 / 60;
+var CATCH_RANGE = PR + BR + 22;   // radius where catch attempt works
+var BORDER_PAD = PR + 2;          // team side border padding
+var tickCount = 0;                 // for animations
+
+// ═══ STATE ═══
+var peer = null, isHost = false, myPeerId = null;
+var myName = 'Player', myTeam = null;
+var conns = {}, rInputs = {}, hConn = null;
+var lobby = {}, gs = null;
+var keys = {}, joyDx = 0, joyDy = 0, joyOn = false;
+var mouseX = GW/2, mouseY = GH/2, throwQ = false, inputReady = false;
+var gc = null, gctx = null, cScale = 1;
+var raf = null, gamePhase = 'menu';
+var hostAcc = 0, hostLast = 0, bcastTick = 0;
+var chatOpen = false, unreadCount = 0, bubbles = {};
+
+// ═══ UTILS ═══
+function clamp(v,lo,hi){ return v<lo?lo:v>hi?hi:v; }
+
+function showS(id) {
+  document.querySelectorAll('.screen').forEach(function(s){ s.classList.remove('active'); });
+  document.getElementById(id).classList.add('active');
+  document.getElementById('hud').classList[id==='gameScreen'?'add':'remove']('on');
+}
+
+var toastT;
+function toast(msg, dur) {
+  dur = dur||2600;
+  var el = document.getElementById('toast');
+  el.textContent = msg; el.style.display = 'block';
+  clearTimeout(toastT);
+  toastT = setTimeout(function(){ el.style.display='none'; }, dur);
+}
+
+function mkCode() {
+  var chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  return [0,1,2,3].map(function(){ return chars[Math.random()*32|0]; }).join('');
+}
+
+function copyCode() {
+  var code = document.getElementById('codeBox').textContent;
+  if (navigator.clipboard) {
+    navigator.clipboard.writeText(code).then(function(){ toast('📋 복사됨: '+code); });
+  } else { prompt('코드를 복사하세요:',code); }
+}
+
+function showCD(n) {
+  var el = document.getElementById('cdOverlay');
+  el.textContent = n===0?'GO!':String(n);
+  el.style.color = n===0?'#ffd32a':'#fff';
+  el.style.display = 'flex';
+}
+function hideCD(){ document.getElementById('cdOverlay').style.display='none'; }
+
+// ═══ HOST ═══
+function createRoom() {
+  myName = (document.getElementById('nameIn').value.trim()||'Host').substring(0,8);
+  isHost = true;
+  var code = mkCode();
+  document.getElementById('codeBox').textContent = code;
+  document.getElementById('lobbyTitle').textContent = '대기실 (호스트)';
+  document.getElementById('startBtn').style.display = 'block';
+  document.getElementById('lobbyHint').textContent = '최소 2명 접속 시 게임 시작 가능';
+  showS('lobbyScreen');
+  peer = new Peer('dball-'+code, {config:{iceServers:[
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:stun1.l.google.com:19302'}
+  ]}});
+  peer.on('open', function(id){ myPeerId=id; addToLobby(id,myName,'red'); toast('✅ 방이 생성됐습니다!'); });
+  peer.on('connection', function(conn){ conns[conn.peer]=conn; setupConn(conn); });
+  peer.on('error', function(e){ if(e.type==='unavailable-id'){toast('⚠️ 코드 충돌. 다시 시도해주세요.');showS('menuScreen');}else{console.error(e);} });
+}
+
+function setupConn(conn) {
+  conn.on('data', function(d){ hostReceive(conn.peer,d); });
+  conn.on('close', function(){ playerLeft(conn.peer); delete conns[conn.peer]; delete rInputs[conn.peer]; });
+  conn.on('error', console.error);
+}
+
+function hostReceive(from, d) {
+  if (d.type==='join') {
+    var reds  = Object.values(lobby).filter(function(p){return p.team==='red';}).length;
+    var blues = Object.values(lobby).filter(function(p){return p.team==='blue';}).length;
+    var team  = reds<=blues?'red':'blue';
+    addToLobby(from, d.name, team);
+    send(from, {type:'welcome',id:from,team:team,code:document.getElementById('codeBox').textContent});
+    bcast({type:'lobbySync',lobby:lobby});
+  } else if (d.type==='input') {
+    rInputs[from] = d.inp;
+  } else if (d.type==='chat') {
+    var msg = {type:'chat',from:d.from,name:d.name,team:d.team,text:d.text};
+    bcast(msg); displayChat(msg);
+  }
+}
+
+function playerLeft(id) {
+  var name = lobby[id]?lobby[id].name:null;
+  delete lobby[id];
+  if (gs&&gs.players[id]){ gs.players[id].alive=false; gs.players[id].hasBall=false; }
+  updateLobbyUI();
+  bcast({type:'lobbySync',lobby:lobby});
+  if (name) {
+    displaySysMsg(name+' 님이 나갔습니다 👋');
+    if (gamePhase==='game') toast('👋 '+name+' 님이 나갔습니다');
+  }
+}
+
+function addToLobby(id, name, team) {
+  lobby[id] = {id:id,name:name,team:team};
+  updateLobbyUI();
+  if (id!==myPeerId) displaySysMsg(name+' 님이 입장했습니다 👋');
+}
+
+function updateLobbyUI() {
+  var el = document.getElementById('plist');
+  var ids = Object.keys(lobby);
+  if (!ids.length){ el.innerHTML='<p class="hint" style="padding:8px">대기 중...</p>'; return; }
+  el.innerHTML='';
+  ids.forEach(function(id){
+    var p = lobby[id];
+    var d = document.createElement('div');
+    d.className='pitem';
+    d.innerHTML = '<div class="dot dot-'+(p.team==='red'?'r':'b')+'"></div>'+
+      '<span style="flex:1;font-weight:600">'+p.name+'</span>'+
+      '<span style="font-size:.78em;color:#3a5878">'+(p.team==='red'?'🔴 빨강':'🔵 파랑')+
+      (id===myPeerId?' <b style="color:#ffd32a">(나)</b>':'')+'</span>';
+    el.appendChild(d);
+  });
+  if (isHost) {
+    var n = ids.length;
+    document.getElementById('startBtn').disabled = n<2;
+    document.getElementById('lobbyHint').textContent =
+      n<2?'최소 2명 필요 (현재 '+n+'명)':n+'명 준비 완료! 시작 버튼을 누르세요.';
+  }
+}
+
+// ═══ CLIENT ═══
+function goJoin(){ showS('joinScreen'); document.getElementById('joinErr').textContent=''; }
+
+function joinRoom() {
+  myName = (document.getElementById('nameIn').value.trim()||'Player').substring(0,8);
+  var code = document.getElementById('joinIn').value.trim().toUpperCase();
+  if (code.length!==4){ document.getElementById('joinErr').textContent='4자리 코드를 입력하세요.'; return; }
+  document.getElementById('joinErr').textContent='연결 중...';
+  peer = new Peer({config:{iceServers:[
+    {urls:'stun:stun.l.google.com:19302'},
+    {urls:'stun:stun1.l.google.com:19302'}
+  ]}});
+  peer.on('open', function(id){
+    myPeerId=id;
+    hConn = peer.connect('dball-'+code,{reliable:true});
+    hConn.on('open', function(){ document.getElementById('joinErr').textContent='연결됨!'; hConn.send({type:'join',name:myName}); });
+    hConn.on('data', clientReceive);
+    hConn.on('close', function(){ toast('⚠️ 호스트 연결이 끊어졌습니다.'); goMenu(); });
+    hConn.on('error', function(e){ document.getElementById('joinErr').textContent='오류: '+e.message; });
+  });
+  peer.on('error', function(e){ document.getElementById('joinErr').textContent='연결 실패: '+e.type; });
+}
+
+function clientReceive(d) {
+  if (d.type==='welcome') {
+    myTeam=d.team;
+    document.getElementById('codeBox').textContent=d.code;
+    document.getElementById('lobbyTitle').textContent='대기실';
+    showS('lobbyScreen');
+  } else if (d.type==='lobbySync') {
+    lobby=d.lobby; updateLobbyUI();
+  } else if (d.type==='countdown') {
+    // If win overlay is visible (restart in progress), hide it now so countdown is visible
+    if (document.getElementById('winOverlay').style.display !== 'none') {
+      document.getElementById('winOverlay').style.display = 'none';
+    }
+    showCD(d.n);
+  } else if (d.type==='gameStart') {
+    gs=d.gs;
+    myTeam=(gs.players[myPeerId]&&gs.players[myPeerId].team)||myTeam;
+    hideCD(); launchGame(false);
+  } else if (d.type==='gstate') {
+    if (gs) {
+      var wasAlive = gs.players[myPeerId]&&gs.players[myPeerId].alive;
+      gs.players=d.players; gs.ball=d.ball;
+      var nowAlive = gs.players[myPeerId]&&gs.players[myPeerId].alive;
+      if (wasAlive&&!nowAlive){ toast('💀 탈락!'); updateSpectate(); }
+    }
+  } else if (d.type==='chat') {
+    displayChat(d);
+  } else if (d.type==='over') {
+    showWin(d.winner);
+  } else if (d.type==='restartPrep') {
+    // Host is restarting — hide win screen immediately so countdown is visible
+    document.getElementById('winOverlay').style.display='none';
+    cancelAnimationFrame(raf); raf=null;
+  } else if (d.type==='restart') {
+    document.getElementById('winOverlay').style.display='none';
+    hideCD();
+    gs=d.gs;
+    myTeam=(gs.players[myPeerId]&&gs.players[myPeerId].team)||myTeam;
+    gamePhase='game';
+    updateSpectate();
+    // Make sure we're on the game screen
+    showS('gameScreen');
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(clientLoop);
+  }
+}
+
+function send(id,msg){ var c=conns[id]; if(c&&c.open) c.send(msg); }
+function bcast(msg){ Object.values(conns).forEach(function(c){ if(c&&c.open) c.send(msg); }); }
+
+// ═══ GAME START ═══
+function doStart() {
+  if (!isHost) return;
+  var ids = Object.keys(lobby);
+  if (ids.length<2) return;
+  initGameState(ids);
+  runCountdown(function(){
+    bcast({type:'gameStart',gs:gs});
+    launchGame(true);
+  });
+}
+
+function doRestart() {
+  if (!isHost) return;
+  rInputs={}; throwQ=false;
+  // Tell clients to prepare for restart immediately (hides win overlay, shows countdown)
+  bcast({type:'restartPrep'});
+  document.getElementById('winOverlay').style.display='none';
+
+  // Run countdown first, THEN init game state and launch
+  runCountdown(function(){
+    initGameState(Object.keys(lobby));
+    myTeam = lobby[myPeerId]?lobby[myPeerId].team:null;
+    updateSpectate();
+    gamePhase='game';
+    bcast({type:'restart',gs:gs});
+    hostLast=performance.now(); hostAcc=0;
+    cancelAnimationFrame(raf); raf=requestAnimationFrame(hostLoop);
+  });
+}
+
+function initGameState(ids) {
+  var reds  = ids.filter(function(id){ return lobby[id]&&lobby[id].team==='red'; });
+  var blues = ids.filter(function(id){ return lobby[id]&&lobby[id].team==='blue'; });
+  gs = { players:{}, ball:{x:GW/2,y:GH/2,vx:0,vy:0,holderId:null,by:null,byTeam:null} };
+  var RC = ['#e73c4e','#c0392b','#ff6b6b','#e67e22'];
+  var BC = ['#1ab8d8','#2980b9','#74b9ff','#1abc9c'];
+  function yPos(i,n){ var sp=Math.min(105,(GH-130)/Math.max(n-1,1)); return GH/2-sp*(n-1)/2+sp*i; }
+  reds.forEach(function(id,i){
+    gs.players[id]={id:id,name:lobby[id].name,team:'red',x:155+(Math.random()*30-15),y:yPos(i,reds.length),alive:true,hasBall:false,cd:0,facing:0,col:RC[i%RC.length]};
+  });
+  blues.forEach(function(id,i){
+    gs.players[id]={id:id,name:lobby[id].name,team:'blue',x:GW-155+(Math.random()*30-15),y:yPos(i,blues.length),alive:true,hasBall:false,cd:0,facing:Math.PI,col:BC[i%BC.length]};
+  });
+  myTeam = lobby[myPeerId]?lobby[myPeerId].team:null;
+}
+
+function runCountdown(cb) {
+  var c = 3;
+  bcast({type:'countdown',n:c}); showCD(c);
+  function step(){
+    c--;
+    if (c>0){ bcast({type:'countdown',n:c}); showCD(c); setTimeout(step,1000); }
+    else { bcast({type:'countdown',n:0}); showCD(0); setTimeout(function(){ hideCD(); cb(); },700); }
+  }
+  setTimeout(step,1000);
+}
+
+// ═══ LAUNCH ═══
+function launchGame(host) {
+  gamePhase='game';
+  if (!gc){ gc=document.getElementById('gc'); gctx=gc.getContext('2d'); gc.width=GW; gc.height=GH; doResize(); }
+  if (!inputReady){ setupInput(); inputReady=true; }
+  showS('gameScreen');
+  document.getElementById('myBadge').style.display='block';
+  updateSpectate();
+  document.getElementById('chatToggle').classList.add('on');
+  closeChatPanel();
+  if ('ontouchstart' in window) document.getElementById('mobCtrl').style.display='block';
+  if (host){ hostLast=performance.now(); raf=requestAnimationFrame(hostLoop); }
+  else { raf=requestAnimationFrame(clientLoop); }
+}
+
+// ═══ HOST LOOP ═══
+function hostLoop(ts) {
+  if (gamePhase!=='game') return;
+  hostAcc+=ts-hostLast; hostLast=ts;
+  while(hostAcc>=TICK){ tick(); hostAcc-=TICK; }
+  renderGame();
+  raf=requestAnimationFrame(hostLoop);
+}
+
+function tick() {
+  if (!gs) return;
+  var ball=gs.ball, pls=gs.players;
+  var ids = Object.keys(pls);
+  tickCount++;
+
+  // ─ Save all inputs this tick (needed for catch detection later) ─
+  var pInps = {};
+  ids.forEach(function(id){
+    var p=pls[id]; if(!p.alive) return;
+    pInps[id] = id===myPeerId ? localInp() : (rInputs[id]||{});
+  });
+
+  // ─ Move players ─
+  ids.forEach(function(id){
+    var p=pls[id]; if(!p.alive) return;
+    var inp=pInps[id];
+    var dx=inp.dx||0, dy=inp.dy||0;
+    var len=Math.sqrt(dx*dx+dy*dy)||1;
+    if(len>1){dx/=len;dy/=len;}
+
+    // Team border: red stays left half, blue stays right half
+    var xMin = PR;
+    var xMax = p.team==='red' ? GW/2 - BORDER_PAD : GW - PR;
+    if(p.team==='blue') xMin = GW/2 + BORDER_PAD;
+
+    p.x = clamp(p.x+dx*SPD, xMin, xMax);
+    p.y = clamp(p.y+dy*SPD, PR, GH-PR);
+    if(Math.abs(dx)>.08||Math.abs(dy)>.08) p.facing=Math.atan2(dy,dx);
+    if(p.cd>0) p.cd--;
+
+    // Throw
+    if(inp.thr&&p.hasBall&&p.cd<=0){
+      var tx=inp.tx!=null?inp.tx:Math.cos(p.facing);
+      var ty=inp.ty!=null?inp.ty:Math.sin(p.facing);
+      var tl=Math.sqrt(tx*tx+ty*ty)||1;
+      ball.vx=(tx/tl)*BSPD; ball.vy=(ty/tl)*BSPD;
+      ball.holderId=null; ball.by=id; ball.byTeam=p.team;
+      p.hasBall=false; p.cd=THROW_CD;
+    }
+    p.catchable=false; // reset each tick
+  });
+
+  // ─ Ball physics ─
+  if (!ball.holderId) {
+    ball.x+=ball.vx; ball.y+=ball.vy;
+
+    // Bounce off all 4 walls
+    if(ball.x-BR<=4){  ball.x=BR+4;    ball.vx= Math.abs(ball.vx); }
+    if(ball.x+BR>=GW-4){ball.x=GW-BR-4; ball.vx=-Math.abs(ball.vx); }
+    if(ball.y-BR<=4){  ball.y=BR+4;    ball.vy= Math.abs(ball.vy); }
+    if(ball.y+BR>=GH-4){ball.y=GH-BR-4; ball.vy=-Math.abs(ball.vy); }
+
+    var moving=Math.abs(ball.vx)>.4||Math.abs(ball.vy)>.4;
+
+    // Mark catchable players (enemy, ball approaching within CATCH_RANGE)
+    if(ball.by) {
+      ids.forEach(function(id){
+        var p=pls[id]; if(!p.alive||p.team===ball.byTeam||id===ball.by) return;
+        var ddx=p.x-ball.x, ddy=p.y-ball.y;
+        var dist=Math.sqrt(ddx*ddx+ddy*ddy);
+        // approaching = ball moving toward player
+        var approaching=(ball.vx*ddx+ball.vy*ddy)>0;
+        if(dist<CATCH_RANGE&&approaching&&moving) p.catchable=true;
+      });
+    }
+
+    // Collision detection
+    var hit=false;
+    ids.forEach(function(id){
+      if(hit) return;
+      var p=pls[id]; if(!p.alive) return;
+      var dist=Math.hypot(p.x-ball.x,p.y-ball.y);
+      if(dist>=PR+BR) return;
+
+      if(moving) {
+        if(id===ball.by) return; // thrower immunity
+
+        if(p.team!==ball.byTeam) {
+          // Enemy hit — check for catch attempt
+          var inp=pInps[id]||{};
+          if(inp.thr && p.cd<=0) {
+            // Successful catch!
+            p.hasBall=true; ball.holderId=id;
+            ball.vx=0; ball.vy=0;
+            p.cd=Math.floor(THROW_CD*0.6);
+            ball.by=id; ball.byTeam=p.team;
+            p.catchable=false;
+            toast('✋ '+p.name+' 캐치!');
+          } else {
+            elim(id); resetBall();
+          }
+          hit=true;
+        } else {
+          // Teammate catch (auto)
+          p.hasBall=true; ball.holderId=id; ball.vx=0; ball.vy=0; hit=true;
+        }
+      } else {
+        // Stationary pickup
+        p.hasBall=true; ball.holderId=id; ball.by=null; ball.byTeam=null; ball.vx=0; ball.vy=0; hit=true;
+      }
+    });
+  } else {
+    var holder=pls[ball.holderId];
+    if(!holder||!holder.alive){ball.holderId=null;ball.by=null;ball.byTeam=null;}
+    else {ball.x=holder.x;ball.y=holder.y;}
+  }
+
+  var rA=0,bA=0;
+  Object.values(pls).forEach(function(p){ if(p.alive&&p.team==='red') rA++; if(p.alive&&p.team==='blue') bA++; });
+  if(rA===0){endGame('blue');return;}
+  if(bA===0){endGame('red');return;}
+  updateHUD(rA,bA);
+  if(++bcastTick%2===0) bcast({type:'gstate',players:gs.players,ball:gs.ball});
+}
+
+function elim(id) {
+  if(!gs.players[id]) return;
+  var p=gs.players[id]; p.alive=false; p.hasBall=false;
+  toast('💀 '+p.name+' 탈락!');
+  if(id===myPeerId) updateSpectate();
+}
+
+function resetBall(){
+  gs.ball.x=GW/2;gs.ball.y=GH/2;gs.ball.vx=0;gs.ball.vy=0;
+  gs.ball.holderId=null;gs.ball.by=null;gs.ball.byTeam=null;
+}
+
+function endGame(winner){
+  gamePhase='over'; cancelAnimationFrame(raf);
+  bcast({type:'over',winner:winner}); showWin(winner);
+}
+
+function showWin(winner) {
+  cancelAnimationFrame(raf); gamePhase='over';
+  var col=winner==='red'?'#ff4757':'#2ed6fa';
+  var lbl=winner==='red'?'🔴 빨강팀 승리!':'🔵 파랑팀 승리!';
+  document.getElementById('winTitle').style.color=col;
+  document.getElementById('winTitle').innerHTML=lbl+'<br><span style="font-size:.42em;color:#6a8aaa;font-family:\'Rajdhani\',sans-serif">축하합니다! 🎊</span>';
+  document.getElementById('winOverlay').style.display='flex';
+  document.getElementById('restartBtn').style.display=isHost?'block':'none';
+  document.getElementById('waitingRestart').style.display=isHost?'none':'block';
+  spawnConfetti();
+}
+
+function spawnConfetti() {
+  var emojis=['🏐','🎉','⭐','🎊','✨'];
+  for(var i=0;i<20;i++){
+    (function(i){
+      setTimeout(function(){
+        var el=document.createElement('div');
+        el.className='confetti';
+        el.textContent=emojis[Math.random()*emojis.length|0];
+        el.style.left=(Math.random()*100)+'vw';
+        el.style.animationDuration=(2+Math.random()*2)+'s';
+        el.style.animationDelay='0s';
+        document.body.appendChild(el);
+        setTimeout(function(){el.remove();},4500);
+      },i*120);
+    })(i);
+  }
+}
+
+function updateSpectate() {
+  var me=gs&&gs.players[myPeerId];
+  var badge=document.getElementById('myBadge');
+  var spec=document.getElementById('specBanner');
+  if(!me) return;
+  if(me.alive){
+    badge.textContent=myTeam==='red'?'나: 🔴 RED':'나: 🔵 BLUE';
+    badge.style.borderLeft='3px solid '+(myTeam==='red'?'var(--red)':'var(--blue)');
+    badge.style.color='';
+    spec.style.display='none';
+  } else {
+    badge.textContent='💀 탈락 — 관전 중';
+    badge.style.borderLeft='3px solid #444';
+    badge.style.color='#888';
+    spec.style.display='block';
+  }
+}
+
+// ═══ CLIENT LOOP ═══
+function clientLoop(){
+  if(gamePhase!=='game') return;
+  sendInp(); renderGame();
+  raf=requestAnimationFrame(clientLoop);
+}
+function sendInp(){
+  if(!hConn||!hConn.open) return;
+  hConn.send({type:'input',inp:localInp()});
+}
+
+// ═══ INPUT ═══
+function setupInput() {
+  window.addEventListener('keydown', function(e){
+    keys[e.key.toLowerCase()]=true;
+    if(e.key===' ') throwQ=true;
+  });
+  window.addEventListener('keyup', function(e){ keys[e.key.toLowerCase()]=false; });
+
+  document.getElementById('chatIn').addEventListener('keydown', function(e){
+    e.stopPropagation();
+    if(e.key==='Enter'){ sendChat(); e.preventDefault(); }
+  });
+  document.getElementById('lobbyChatIn').addEventListener('keydown', function(e){
+    e.stopPropagation();
+    if(e.key==='Enter'){ sendLobbyChat(); e.preventDefault(); }
+  });
+
+  gc.addEventListener('click', function(e){
+    var r=gc.getBoundingClientRect();
+    mouseX=(e.clientX-r.left)/cScale; mouseY=(e.clientY-r.top)/cScale; throwQ=true;
+  });
+  gc.addEventListener('mousemove', function(e){
+    var r=gc.getBoundingClientRect();
+    mouseX=(e.clientX-r.left)/cScale; mouseY=(e.clientY-r.top)/cScale;
+  });
+  if('ontouchstart' in window){
+    setupJoy();
+    document.getElementById('throwBtnM').addEventListener('touchstart',function(e){e.preventDefault();throwQ=true;},{passive:false});
+  }
+  window.addEventListener('resize', doResize);
+}
+
+function setupJoy() {
+  var zone=document.getElementById('joyZone');
+  var knob=document.getElementById('joyKnob');
+  var R=60, ox, oy;
+  function move(cx,cy){
+    var dx=cx-ox, dy=cy-oy, d=Math.sqrt(dx*dx+dy*dy);
+    if(d>R){dx=dx/d*R;dy=dy/d*R;}
+    joyDx=dx/R; joyDy=dy/R;
+    knob.style.transform='translate(calc(-50% + '+dx+'px), calc(-50% + '+dy+'px))';
+  }
+  zone.addEventListener('touchstart',function(e){e.preventDefault();var r=zone.getBoundingClientRect();ox=r.left+r.width/2;oy=r.top+r.height/2;joyOn=true;move(e.touches[0].clientX,e.touches[0].clientY);},{passive:false});
+  zone.addEventListener('touchmove',function(e){e.preventDefault();if(joyOn)move(e.touches[0].clientX,e.touches[0].clientY);},{passive:false});
+  zone.addEventListener('touchend',function(e){e.preventDefault();joyOn=false;joyDx=0;joyDy=0;knob.style.transform='translate(-50%,-50%)';},{passive:false});
+}
+
+function localInp() {
+  var dx=0,dy=0;
+  if(keys['a']||keys['arrowleft']) dx=-1;
+  if(keys['d']||keys['arrowright']) dx=1;
+  if(keys['w']||keys['arrowup']) dy=-1;
+  if(keys['s']||keys['arrowdown']) dy=1;
+  if(joyOn){dx=joyDx;dy=joyDy;}
+  var me=gs&&gs.players[myPeerId];
+  var tx=1,ty=0;
+  if(me){
+    if(joyOn&&(joyDx||joyDy)){ var jl=Math.sqrt(joyDx*joyDx+joyDy*joyDy)||1; tx=joyDx/jl; ty=joyDy/jl; }
+    else {
+      var mdx=mouseX-me.x, mdy=mouseY-me.y, ml=Math.sqrt(mdx*mdx+mdy*mdy);
+      if(ml>5){tx=mdx/ml;ty=mdy/ml;}else{tx=Math.cos(me.facing);ty=Math.sin(me.facing);}
+    }
+  }
+  var thr=throwQ; throwQ=false;
+  return {dx:dx,dy:dy,thr:thr,tx:tx,ty:ty};
+}
+
+// ═══ RENDER ═══
+function doResize(){
+  if(!gc) return;
+  var mob='ontouchstart' in window;
+  var avH=window.innerHeight-(mob?180:52);
+  cScale=Math.min(window.innerWidth/GW, avH/GH, 1.5);
+  gc.style.width=(GW*cScale)+'px'; gc.style.height=(GH*cScale)+'px';
+}
+function updateHUD(rA,bA){
+  document.getElementById('hudR').textContent='🔴 '+rA;
+  document.getElementById('hudB').textContent='🔵 '+bA;
+}
+
+function renderGame(){
+  if(!gs||!gctx) return;
+  tickCount++;  // drive animations at render rate
+  var ctx=gctx;
+  var rA=0,bA=0;
+  Object.values(gs.players).forEach(function(p){ if(p.alive&&p.team==='red')rA++;if(p.alive&&p.team==='blue')bA++; });
+  updateHUD(rA,bA);
+
+  ctx.clearRect(0,0,GW,GH);
+  ctx.fillStyle='#1b5e2e'; ctx.fillRect(0,0,GW,GH);
+  for(var i=0;i<8;i++){ if(i%2===0){ctx.fillStyle='#1f6e33';ctx.fillRect(i*GW/8,0,GW/8,GH);} }
+  ctx.fillStyle='rgba(255,71,87,.05)'; ctx.fillRect(0,0,GW/2,GH);
+  ctx.fillStyle='rgba(46,214,250,.05)'; ctx.fillRect(GW/2,0,GW/2,GH);
+  ctx.strokeStyle='rgba(255,255,255,.55)'; ctx.lineWidth=3; ctx.strokeRect(4,4,GW-8,GH-8);
+  ctx.strokeStyle='rgba(255,255,255,.25)'; ctx.lineWidth=2;
+  ctx.beginPath(); ctx.arc(GW/2,GH/2,55,0,Math.PI*2); ctx.stroke();
+  ctx.font='bold 20px Orbitron,sans-serif'; ctx.textAlign='center';
+  ctx.fillStyle='rgba(255,100,100,.2)'; ctx.fillText('RED',GW*.25,34);
+  ctx.fillStyle='rgba(80,200,255,.2)'; ctx.fillText('BLUE',GW*.75,34); ctx.textAlign='left';
+
+  // ─ Team border (center divider wall) ─
+  var pulse = 0.55 + 0.2*Math.sin(tickCount*0.06);
+  ctx.strokeStyle='rgba(255,255,255,'+pulse+')'; ctx.lineWidth=3; ctx.setLineDash([12,8]);
+  ctx.beginPath(); ctx.moveTo(GW/2,6); ctx.lineTo(GW/2,GH-6); ctx.stroke(); ctx.setLineDash([]);
+  // Solid wall markers at top/bottom
+  ctx.strokeStyle='rgba(255,255,255,.7)'; ctx.lineWidth=4; ctx.setLineDash([]);
+  ctx.beginPath(); ctx.moveTo(GW/2-2,4); ctx.lineTo(GW/2+2,4); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(GW/2-2,GH-4); ctx.lineTo(GW/2+2,GH-4); ctx.stroke();
+
+  Object.values(gs.players).forEach(function(p){
+    if(p.alive) return;
+    ctx.globalAlpha=.22; ctx.fillStyle='#333';
+    ctx.beginPath(); ctx.arc(p.x,p.y,PR,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=.3; ctx.font='11px Rajdhani,sans-serif'; ctx.textAlign='center';
+    ctx.fillStyle='#aaa'; ctx.fillText('💀 '+p.name,p.x,p.y+5);
+    ctx.textAlign='left'; ctx.globalAlpha=1;
+  });
+
+  if(!gs.ball.holderId){
+    ctx.globalAlpha=.2; ctx.fillStyle='#000';
+    ctx.beginPath(); ctx.ellipse(gs.ball.x+5,gs.ball.y+8,BR*.9,BR*.38,0,0,Math.PI*2); ctx.fill();
+    ctx.globalAlpha=1;
+  }
+  drawBall(ctx,gs.ball);
+  Object.values(gs.players).forEach(function(p){ if(p.alive) drawPlayer(ctx,p); });
+
+  var me=gs.players[myPeerId];
+  if(me&&me.alive){
+    ctx.strokeStyle='rgba(255,255,255,.75)'; ctx.lineWidth=2; ctx.setLineDash([5,5]);
+    ctx.beginPath(); ctx.arc(me.x,me.y,PR+8,0,Math.PI*2); ctx.stroke(); ctx.setLineDash([]);
+    if(me.hasBall){
+      var tx2,ty2;
+      if(joyOn&&(joyDx||joyDy)){ var jl2=Math.sqrt(joyDx*joyDx+joyDy*joyDy)||1; tx2=joyDx/jl2; ty2=joyDy/jl2; }
+      else { var mdx2=mouseX-me.x,mdy2=mouseY-me.y,ml2=Math.sqrt(mdx2*mdx2+mdy2*mdy2)||1; tx2=mdx2/ml2; ty2=mdy2/ml2; }
+      ctx.strokeStyle='rgba(255,211,42,.5)'; ctx.lineWidth=2; ctx.setLineDash([8,6]);
+      ctx.beginPath(); ctx.moveTo(me.x+tx2*(PR+10),me.y+ty2*(PR+10)); ctx.lineTo(me.x+tx2*105,me.y+ty2*105); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle='rgba(255,211,42,.6)'; ctx.beginPath(); ctx.arc(me.x+tx2*105,me.y+ty2*105,4,0,Math.PI*2); ctx.fill();
+    }
+  }
+}
+
+function drawPlayer(ctx,p){
+  // Catch-ready pulsing ring (behind player)
+  if(p.catchable){
+    var cp=0.5+0.5*Math.sin(tickCount*0.35);
+    ctx.strokeStyle='rgba(80,255,120,'+( 0.5+0.45*cp)+')';
+    ctx.lineWidth=3;
+    ctx.beginPath(); ctx.arc(p.x,p.y,PR+9+cp*4,0,Math.PI*2); ctx.stroke();
+    ctx.strokeStyle='rgba(80,255,120,'+(0.2+0.15*cp)+')';
+    ctx.lineWidth=7;
+    ctx.beginPath(); ctx.arc(p.x,p.y,PR+16+cp*5,0,Math.PI*2); ctx.stroke();
+  }
+  ctx.globalAlpha=.18; ctx.fillStyle='#000';
+  ctx.beginPath(); ctx.ellipse(p.x+3,p.y+6,PR*.85,PR*.38,0,0,Math.PI*2); ctx.fill(); ctx.globalAlpha=1;
+  ctx.fillStyle=p.col; ctx.beginPath(); ctx.arc(p.x,p.y,PR,0,Math.PI*2); ctx.fill();
+  var g=ctx.createRadialGradient(p.x-7,p.y-7,1,p.x,p.y,PR);
+  g.addColorStop(0,'rgba(255,255,255,.4)'); g.addColorStop(1,'rgba(255,255,255,0)');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(p.x,p.y,PR,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle=p.id===myPeerId?'#fff':'rgba(0,0,0,.55)'; ctx.lineWidth=p.id===myPeerId?2.5:1.5;
+  ctx.beginPath(); ctx.arc(p.x,p.y,PR,0,Math.PI*2); ctx.stroke();
+  if(p.hasBall){ ctx.strokeStyle='#ffd32a'; ctx.lineWidth=3.5; ctx.beginPath(); ctx.arc(p.x,p.y,PR+5,0,Math.PI*2); ctx.stroke(); }
+  ctx.fillStyle='rgba(255,255,255,.8)';
+  ctx.beginPath(); ctx.arc(p.x+Math.cos(p.facing)*PR*.65,p.y+Math.sin(p.facing)*PR*.65,4,0,Math.PI*2); ctx.fill();
+  ctx.fillStyle=p.id===myPeerId?'#ffd32a':'white';
+  ctx.font=(p.id===myPeerId?'bold ':'')+' 11px Rajdhani,sans-serif'; ctx.textAlign='center';
+  ctx.shadowColor='rgba(0,0,0,.9)'; ctx.shadowBlur=5;
+  ctx.fillText(p.name,p.x,p.y-PR-4);
+  ctx.shadowBlur=0; ctx.textAlign='left';
+}
+
+function drawBall(ctx,ball){
+  var x=ball.x,y=ball.y;
+  var spd=Math.sqrt(ball.vx*ball.vx+ball.vy*ball.vy);
+  if(!ball.holderId&&spd>2){
+    [[.13,1.5],[.07,3],[.03,4.5]].forEach(function(am){
+      ctx.globalAlpha=am[0]; ctx.fillStyle='#e67e22';
+      ctx.beginPath(); ctx.arc(x-ball.vx*am[1],y-ball.vy*am[1],BR*(1-am[1]*.06),0,Math.PI*2); ctx.fill();
+    });
+    ctx.globalAlpha=1;
+  }
+  var g=ctx.createRadialGradient(x-4,y-4,1,x,y,BR);
+  g.addColorStop(0,'#fff'); g.addColorStop(.25,'#ffd32a'); g.addColorStop(1,'#e67e22');
+  ctx.fillStyle=g; ctx.beginPath(); ctx.arc(x,y,BR,0,Math.PI*2); ctx.fill();
+  ctx.strokeStyle='rgba(160,90,0,.45)'; ctx.lineWidth=1.2;
+  ctx.beginPath(); ctx.arc(x,y,BR,0,Math.PI*2); ctx.stroke();
+  [0,Math.PI*.65,Math.PI*1.3].forEach(function(a){ ctx.beginPath(); ctx.arc(x,y,BR,a,a+Math.PI*.88); ctx.stroke(); });
+  if(ball.holderId){ ctx.strokeStyle='rgba(255,211,42,.4)'; ctx.lineWidth=4; ctx.beginPath(); ctx.arc(x,y,BR+4,0,Math.PI*2); ctx.stroke(); }
+}
+
+// ═══ CHAT ═══
+function toggleChat(){
+  chatOpen=!chatOpen;
+  var panel=document.getElementById('chatPanel');
+  var btn=document.getElementById('chatToggle');
+  if(chatOpen){
+    panel.classList.add('open'); btn.classList.add('active');
+    unreadCount=0;
+    document.getElementById('chatBadge').classList.remove('on');
+    document.getElementById('chatBadge').textContent='';
+    setTimeout(function(){ document.getElementById('chatIn').focus(); },220);
+  } else { closeChatPanel(); }
+}
+
+function closeChatPanel(){
+  chatOpen=false;
+  document.getElementById('chatPanel').classList.remove('open');
+  document.getElementById('chatToggle').classList.remove('active');
+}
+
+function sendChat(){
+  var inp=document.getElementById('chatIn');
+  var text=inp.value.trim(); if(!text) return; inp.value='';
+  var p=lobby[myPeerId]||{name:myName,team:myTeam||'red'};
+  var msg={type:'chat',from:myPeerId,name:p.name,team:p.team,text:text};
+  if(isHost){bcast(msg);displayChat(msg);}
+  else{if(hConn&&hConn.open) hConn.send(msg); displayChat({type:'chat',from:myPeerId,name:p.name,team:p.team,text:text,self:true});}
+}
+
+function sendLobbyChat(){
+  var inp=document.getElementById('lobbyChatIn');
+  var text=inp.value.trim(); if(!text) return; inp.value='';
+  var p=lobby[myPeerId]||{name:myName,team:myTeam||'red'};
+  var msg={type:'chat',from:myPeerId,name:p.name,team:p.team||'red',text:text};
+  if(isHost){bcast(msg);displayChat(msg);}
+  else{if(hConn&&hConn.open) hConn.send(msg); displayChat({type:'chat',from:myPeerId,name:p.name,team:p.team||'red',text:text,self:true});}
+}
+
+function esc(t){ return t.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+function displayChat(msg){
+  var isMine=msg.from===myPeerId||msg.self;
+  var col=msg.team==='red'?'#ff6b7a':'#5dd8f5';
+  function appendMsg(container){
+    var w=document.createElement('div');
+    w.className='cmsg'+(isMine?' mine':'');
+    w.innerHTML='<div class="cmsg-hdr" style="color:'+col+'">'+esc(msg.name)+'</div><div class="cmsg-body">'+esc(msg.text)+'</div>';
+    container.appendChild(w); container.scrollTop=container.scrollHeight;
+  }
+  appendMsg(document.getElementById('chatMsgs'));
+  appendMsg(document.getElementById('lobbyChatMsgs'));
+  if(!chatOpen&&gamePhase==='game'&&!isMine){
+    unreadCount++;
+    var badge=document.getElementById('chatBadge');
+    badge.textContent=unreadCount>9?'9+':String(unreadCount);
+    badge.classList.add('on');
+  }
+  if(gamePhase==='game'&&gs&&gs.players[msg.from]) showBubble(msg.from,esc(msg.text));
+}
+
+function displaySysMsg(text){
+  [document.getElementById('chatMsgs'),document.getElementById('lobbyChatMsgs')].forEach(function(c){
+    var el=document.createElement('div');
+    el.className='cmsg cmsg-sys';
+    el.innerHTML='<div class="cmsg-body">'+text+'</div>';
+    c.appendChild(el); c.scrollTop=c.scrollHeight;
+  });
+}
+
+function showBubble(peerId,text){
+  if(bubbles[peerId]){ clearTimeout(bubbles[peerId].timer); if(bubbles[peerId].el) bubbles[peerId].el.remove(); delete bubbles[peerId]; }
+  var el=document.createElement('div');
+  el.className='gbubble';
+  el.textContent=text.length>22?text.slice(0,22)+'…':text;
+  document.body.appendChild(el);
+  function pos(){
+    var p=gs&&gs.players[peerId]; if(!p||!gc) return;
+    var r=gc.getBoundingClientRect();
+    el.style.left=(r.left+p.x*cScale-el.offsetWidth/2)+'px';
+    el.style.top=(r.top+p.y*cScale-PR*cScale-el.offsetHeight-6)+'px';
+  }
+  pos(); var loop=setInterval(pos,50);
+  var timer=setTimeout(function(){
+    clearInterval(loop);
+    el.style.transition='opacity .4s'; el.style.opacity='0';
+    setTimeout(function(){el.remove();delete bubbles[peerId];},420);
+  },3500);
+  bubbles[peerId]={el:el,timer:timer};
+}
+
+// ═══ GO MENU ═══
+function goMenu(){
+  cancelAnimationFrame(raf); raf=null;
+  gamePhase='menu'; gs=null; lobby={};
+  keys={}; throwQ=false; joyOn=false; joyDx=0; joyDy=0;
+  if(peer){peer.destroy();peer=null;}
+  isHost=false; hConn=null; conns={}; rInputs={};
+  hostAcc=0; bcastTick=0; chatOpen=false; unreadCount=0;
+  Object.values(bubbles).forEach(function(b){clearTimeout(b.timer);if(b.el)b.el.remove();}); bubbles={};
+  document.getElementById('winOverlay').style.display='none';
+  document.getElementById('myBadge').style.display='none';
+  document.getElementById('specBanner').style.display='none';
+  document.getElementById('mobCtrl').style.display='none';
+  document.getElementById('chatToggle').classList.remove('on');
+  document.getElementById('chatPanel').classList.remove('open');
+  document.getElementById('chatBadge').classList.remove('on');
+  document.getElementById('chatMsgs').innerHTML='';
+  document.getElementById('lobbyChatMsgs').innerHTML='';
+  document.getElementById('hud').classList.remove('on');
+  showS('menuScreen');
+}
+</script>
+</body>
+</html>
